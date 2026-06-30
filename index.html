@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#2a1a4a">
+<title>セキガハラ？ 〜寝返り合戦〜</title>
+<style>
+  :root{
+    --purple:#a855f7; --purple-dk:#6b21a8;
+    --enemy:#fb7185; --enemy-dk:#be123c;
+    --bg0:#3b2a5a; --bg1:#241640;
+    --ink:#2a1a4a;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg1);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Maru Gothic ProN","Segoe UI",Roboto,sans-serif;
+    color:#fff; touch-action:none; user-select:none;}
+  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;}
+  canvas{display:block;background:radial-gradient(circle at 50% 30%,var(--bg0),var(--bg1));}
+
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:24px;z-index:10;
+    background:radial-gradient(circle at 50% 25%,rgba(70,45,120,.96),rgba(28,18,52,.98));}
+  .hidden{display:none!important;}
+  h1{font-size:clamp(30px,9vw,56px);margin:.1em 0;letter-spacing:.04em;
+    text-shadow:0 3px 0 var(--purple-dk),0 6px 16px rgba(0,0,0,.4);}
+  h1 .q{color:var(--purple);}
+  .sub{opacity:.85;font-size:clamp(13px,3.6vw,17px);margin-bottom:1.2em;line-height:1.7;}
+  .btn{appearance:none;border:none;cursor:pointer;font-weight:700;color:#fff;
+    background:linear-gradient(180deg,var(--purple),var(--purple-dk));
+    padding:14px 30px;border-radius:999px;font-size:clamp(16px,4.4vw,20px);
+    box-shadow:0 5px 0 #4c1d95,0 8px 18px rgba(0,0,0,.35);transition:transform .08s,box-shadow .08s;}
+  .btn:active{transform:translateY(4px);box-shadow:0 1px 0 #4c1d95,0 3px 8px rgba(0,0,0,.35);}
+  .btn.sm{padding:10px 22px;font-size:15px;}
+
+  .cards{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:560px;margin:4px 0 18px;}
+  .card{width:100px;background:rgba(255,255,255,.07);border:2px solid transparent;border-radius:16px;
+    padding:12px 8px;cursor:pointer;transition:transform .1s,border-color .1s,background .1s;}
+  .card:active{transform:scale(.96);}
+  .card.on{border-color:var(--purple);background:rgba(168,85,247,.2);box-shadow:0 0 0 3px rgba(168,85,247,.25);}
+  .card .emoji{font-size:30px;line-height:1;}
+  .card .nm{font-weight:700;font-size:15px;margin-top:6px;}
+  .card .sk{font-size:11px;opacity:.8;margin-top:3px;line-height:1.35;}
+
+  /* HUD */
+  #hud{position:fixed;top:0;left:0;right:0;z-index:5;pointer-events:none;
+    padding:8px 12px;display:flex;flex-direction:column;gap:6px;}
+  .bars{display:flex;align-items:center;gap:8px;}
+  .countbar{flex:1;height:22px;border-radius:999px;overflow:hidden;display:flex;
+    background:var(--enemy-dk);box-shadow:inset 0 0 0 2px rgba(0,0,0,.2);}
+  .countbar .p{background:linear-gradient(180deg,var(--purple),var(--purple-dk));transition:width .25s;}
+  .countbar .e{background:linear-gradient(180deg,var(--enemy),var(--enemy-dk));flex:1;}
+  .num{font-weight:800;font-size:15px;min-width:26px;text-shadow:0 1px 2px rgba(0,0,0,.5);}
+  .num.p{color:#e9d5ff;text-align:right;}
+  .num.e{color:#ffe4e6;}
+  #timer{align-self:center;font-weight:800;font-size:20px;background:rgba(0,0,0,.3);
+    padding:2px 16px;border-radius:999px;text-shadow:0 1px 2px rgba(0,0,0,.5);}
+  #timer.warn{color:#fde047;animation:pulse .6s infinite alternate;}
+  @keyframes pulse{to{transform:scale(1.12);}}
+
+  /* Skill button */
+  #skillBtn{position:fixed;right:18px;bottom:24px;z-index:6;width:84px;height:84px;border-radius:50%;
+    border:none;cursor:pointer;color:#fff;font-weight:800;font-size:12px;line-height:1.15;
+    background:radial-gradient(circle at 50% 35%,var(--purple),var(--purple-dk));
+    box-shadow:0 5px 0 #4c1d95,0 8px 18px rgba(0,0,0,.4);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+    overflow:hidden;touch-action:none;}
+  #skillBtn .em{font-size:26px;}
+  #skillBtn:active{transform:translateY(3px);}
+  #skillBtn.cooldown{filter:grayscale(.7) brightness(.7);}
+  #skillBtn .cd{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);transition:height .1s;}
+  #skillBtn.ready{animation:ready 1s infinite alternate;}
+  @keyframes ready{to{box-shadow:0 5px 0 #4c1d95,0 0 24px 6px rgba(168,85,247,.7);}}
+
+  #hint{position:fixed;left:0;right:0;bottom:118px;z-index:5;text-align:center;
+    font-size:13px;opacity:.85;pointer-events:none;text-shadow:0 1px 3px #000;}
+
+  .resTitle{font-size:clamp(32px,11vw,64px);margin:.1em;}
+  .win{color:#fde047;text-shadow:0 3px 0 #a16207,0 6px 16px rgba(0,0,0,.4);}
+  .lose{color:var(--enemy);text-shadow:0 3px 0 var(--enemy-dk),0 6px 16px rgba(0,0,0,.4);}
+  .stats{font-size:16px;line-height:1.9;margin:10px 0 22px;opacity:.95;}
+  .stats b{font-size:22px;color:#fde047;}
+  .credit{position:fixed;bottom:8px;left:0;right:0;text-align:center;font-size:11px;opacity:.4;z-index:11;}
+  .flash{position:fixed;inset:0;z-index:8;pointer-events:none;opacity:0;}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="cv"></canvas></div>
+
+<!-- ===== TITLE / SELECT ===== -->
+<div id="titleScreen" class="screen">
+  <h1>セキガハラ<span class="q">？</span></h1>
+  <div class="sub">〜 寝返り合戦カッセン 〜<br>敵を仲間にして、自軍を増やそう！<br>敵<b>大将</b>を寝返らせたら<b>勝ち</b>。</div>
+  <div style="font-size:14px;opacity:.9;margin-bottom:6px;">あなたの大将タイプを選ぶ</div>
+  <div class="cards" id="cards"></div>
+  <button class="btn" id="startBtn">出陣！ ⚔️</button>
+  <div class="sub" style="margin-top:18px;font-size:12px;opacity:.6;">
+    操作：画面ドラッグで大将を移動／右下ボタンでスキル
+  </div>
+</div>
+
+<!-- ===== PLAYING HUD ===== -->
+<div id="hud" class="hidden">
+  <div id="timer">90</div>
+  <div class="bars">
+    <span class="num p" id="pNum">0</span>
+    <div class="countbar"><div class="p" id="pBar" style="width:50%"></div><div class="e"></div></div>
+    <span class="num e" id="eNum">0</span>
+  </div>
+</div>
+<button id="skillBtn" class="hidden"><span class="em">✨</span><span id="skillName">スキル</span><div class="cd" id="skillCd" style="height:0"></div></button>
+<div id="hint" class="hidden"></div>
+
+<!-- ===== RESULT ===== -->
+<div id="resultScreen" class="screen hidden">
+  <div class="resTitle" id="resTitle">勝利！</div>
+  <div class="stats" id="resStats"></div>
+  <button class="btn" id="againBtn">もう一戦！ 🔁</button>
+  <button class="btn sm" id="menuBtn" style="margin-top:12px;background:rgba(255,255,255,.12);box-shadow:none;">大将を選び直す</button>
+</div>
+
+<div class="flash" id="flash"></div>
+<div class="credit">セキガハラ？ prototype v1 — 残虐性ゼロのポップ合戦</div>
+
+<script>
+"use strict";
+/* =========================================================================
+   セキガハラ？ — 寝返り合戦  (single-file prototype)
+    design: pop, non-violent "befriend the enemy" army game
+   ========================================================================= */
+
+//------------------------------------------------------------------ utils
+const TAU = Math.PI*2;
+const rand=(a,b)=>a+Math.random()*(b-a);
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const dist2=(ax,ay,bx,by)=>{const dx=ax-bx,dy=ay-by;return dx*dx+dy*dy;};
+
+//------------------------------------------------------------------ types
+// countWeight: 囲み判定での重み (力士=2)
+// resist: 寝返りにくさ(進行を割る) / speed: 基本速度
+const TYPES = {
+  sumo:    {key:'sumo',    name:'力士',  emoji:'🟣', r:13, speed:0.55, countWeight:2, resist:2.4, neverRevert:true,
+            skill:'どすこい波動', skEmoji:'💥', desc:'押し返しが強く、絶対に裏切らない盾'},
+  ashigaru:{key:'ashigaru',name:'足軽',  emoji:'🧍', r:9,  speed:1.00, countWeight:1, resist:1.0, neverRevert:false,
+            skill:'士気アップ', skEmoji:'🚩', desc:'バランス型。群れの中心'},
+  ninja:   {key:'ninja',   name:'忍者',  emoji:'🥷', r:7,  speed:1.45, countWeight:1, resist:0.7, neverRevert:false,
+            skill:'影走り',    skEmoji:'🌀', desc:'俊足。敵大将を察知する'},
+  sohei:   {key:'sohei',   name:'僧兵',  emoji:'🧎', r:10, speed:0.85, countWeight:1, resist:1.2, neverRevert:false,
+            skill:'友好の祈り',skEmoji:'🙏', desc:'敵を鈍らせ救出しやすく'},
+  teppo:   {key:'teppo',   name:'鉄砲',  emoji:'🔫', r:9,  speed:0.7,  countWeight:1, resist:1.0, neverRevert:false,
+            skill:'ぽよん光線',skEmoji:'🔆', desc:'遠距離から説得光線'},
+};
+const TYPE_ORDER=['sumo','ashigaru','ninja','sohei','teppo'];
+// 合計70人の構成
+const ARMY_COMP={sumo:10, ashigaru:40, ninja:8, sohei:6, teppo:6};
+
+//------------------------------------------------------------------ tuning
+const CFG={
+  matchTime: 90,            // 秒
+  playerShare: 0.34,        // 初期に自軍へ配る割合（残りは敵軍）
+  surroundR: 46,            // 囲み判定半径
+  surroundNeed: 3,          // 寝返りに必要な重み合計
+  convTimeSoldier: 1.5,     // 兵士の寝返り所要(秒)
+  convTimeGeneral: 3.0,     // 大将のジタバタ&寝返り所要(秒)
+  sepR: 22,                 // 分離半径
+  cohereR: 90,
+  generalPull: 0.9,         // 兵士が自軍大将へ寄る力
+  engageR: 230,             // 敵を探して囲みに行く範囲
+  skillCooldown: 15,        // 秒
+};
+
+//------------------------------------------------------------------ canvas
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  W=window.innerWidth; H=window.innerHeight;
+  cv.width=W*DPR; cv.height=H*DPR;
+  cv.style.width=W+'px'; cv.style.height=H+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize',resize); resize();
+
+//------------------------------------------------------------------ audio (WebAudio synth)
+let AC=null;
+function audio(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} } if(AC&&AC.state==='suspended')AC.resume(); return AC; }
+function beep(freq,dur,type='sine',gain=0.18,slideTo=null){
+  const ac=audio(); if(!ac)return;
+  const t=ac.currentTime, o=ac.createOscillator(), g=ac.createGain();
+  o.type=type; o.frequency.setValueAtTime(freq,t);
+  if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(gain,t+0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t+dur+0.02);
+}
+const SFX={
+  convert(){ beep(523,0.10,'sine',0.16); setTimeout(()=>beep(784,0.14,'sine',0.16,1046),60); },
+  convertGen(){ beep(392,0.12,'triangle',0.2); setTimeout(()=>beep(659,0.16,'sine',0.2),90); setTimeout(()=>beep(988,0.22,'sine',0.2,1318),200); },
+  skill(){ beep(660,0.16,'square',0.12,990); },
+  wobble(){ beep(180,0.06,'sawtooth',0.06); },
+  win(){ [523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,0.22,'sine',0.18),i*120)); },
+  lose(){ [440,392,330,262].forEach((f,i)=>setTimeout(()=>beep(f,0.28,'triangle',0.16),i*150)); },
+};
+
+//------------------------------------------------------------------ haptics
+function buzz(ms){ if(navigator.vibrate)navigator.vibrate(ms); }
+
+//------------------------------------------------------------------ entities
+let units=[], hearts=[], rings=[], beams=[];
+let player=null, enemyGen=null;
+let state='title';            // title | play | result
+let chosenType='ashigaru';
+let timeLeft=CFG.matchTime, lastT=0, shake=0, started=0;
+let buffs={ rally:0, prayer:0 };   // 残り秒（プレイヤースキルの場の効果）
+
+function makeUnit(type,team,x,y,isGen=false){
+  const T=TYPES[type];
+  return {
+    type, team, x, y, vx:0, vy:0,
+    r: isGen ? T.r*1.6 : T.r,
+    isGen, T,
+    conv:0,            // 寝返り進行 0..1
+    convBy:0,          // どちらの陣営に寝返り中か (team to become)
+    wobble:0,          // ジタバタ位相
+    flash:0,           // 寝返り直後の白フラッシュ
+    locked:false,      // 力士寝返り後の固定
+    morale:0,          // 士気バフ残り
+    slow:0,            // 鈍化残り
+    seed: Math.random()*TAU,
+  };
+}
+
+function teamColor(team,dark=false){
+  if(team==='P') return dark?'#6b21a8':'#a855f7';
+  return dark?'#be123c':'#fb7185';
+}
+
+//------------------------------------------------------------------ setup match
+function buildArmy(){
+  units=[]; hearts=[]; rings=[]; beams=[];
+  buffs={rally:0,prayer:0};
+  // 構成リストを作る
+  const pool=[];
+  for(const t of TYPE_ORDER) for(let i=0;i<ARMY_COMP[t];i++) pool.push(t);
+  // タイプごとにプレイヤー/敵へ振り分け
+  const byType={}; for(const t of TYPE_ORDER)byType[t]=[];
+  for(const t of pool)byType[t].push(t);
+  const margin=70, fieldW=W-margin*2, fieldH=H-margin*2-60;
+  for(const t of TYPE_ORDER){
+    const list=byType[t]; const nP=Math.round(list.length*CFG.playerShare);
+    list.forEach((tp,i)=>{
+      const team=i<nP?'P':'E';
+      // P は左下寄り、E は右上寄りに配置
+      let x,y;
+      if(team==='P'){ x=margin+rand(0,fieldW*0.42); y=margin+60+rand(fieldH*0.45,fieldH); }
+      else          { x=margin+rand(fieldW*0.55,fieldW); y=margin+60+rand(0,fieldH*0.55); }
+      units.push(makeUnit(t,team,x,y));
+    });
+  }
+  // 大将
+  player=makeUnit(chosenType,'P', margin+fieldW*0.15, margin+60+fieldH*0.85, true);
+  player.isPlayer=true;
+  // 敵大将はランダムタイプ
+  const eType=TYPE_ORDER[(Math.random()*TYPE_ORDER.length)|0];
+  enemyGen=makeUnit(eType,'E', margin+fieldW*0.85, margin+60+fieldH*0.1, true);
+  units.push(player); units.push(enemyGen);
+}
+
+function startMatch(){
+  buildArmy();
+  timeLeft=CFG.matchTime; state='play'; shake=0; started=performance.now();
+  skillReadyAt=0; lastSkill=0;
+  show('titleScreen',false); show('resultScreen',false);
+  show('hud',true); skillBtn.classList.remove('hidden'); hintEl.classList.remove('hidden');
+  const T=TYPES[chosenType];
+  skillNameEl.textContent=T.skill;
+  skillBtn.querySelector('.em').textContent=T.skEmoji;
+  hintEl.textContent='ドラッグで大将を動かして、敵を3人以上で囲もう！';
+  setTimeout(()=>{ if(state==='play')hintEl.textContent=''; },4500);
+  lastT=performance.now();
+}
+
+//------------------------------------------------------------------ counts
+function counts(){
+  let p=0,e=0;
+  for(const u of units){ if(u.team==='P')p++; else e++; }
+  return {p,e};
+}
+
+//------------------------------------------------------------------ skills
+let skillReadyAt=0, lastSkill=0;
+function skillCooldownRemain(){ return Math.max(0, skillReadyAt-performance.now())/1000; }
+function fireSkill(){
+  if(state!=='play')return;
+  if(skillCooldownRemain()>0)return;
+  skillReadyAt=performance.now()+CFG.skillCooldown*1000;
+  SFX.skill(); buzz(20);
+  const g=player, T=chosenType;
+  rings.push({x:g.x,y:g.y,r:10,max:170,team:'P',life:1});
+  if(T==='sumo'){               // どすこい波動：前方の敵を押し返す
+    for(const u of units){ if(u.team==='E'){ const d=Math.hypot(u.x-g.x,u.y-g.y);
+      if(d<160){ const f=(160-d)/160*7; u.vx+=(u.x-g.x)/d*f; u.vy+=(u.y-g.y)/d*f; u.slow=Math.max(u.slow,0.4);} } }
+    shake=Math.max(shake,10);
+  } else if(T==='ashigaru'){    // 士気アップ：自軍バフ
+    buffs.rally=4.0;
+    for(const u of units) if(u.team==='P'){ u.morale=Math.max(u.morale,4.0); }
+  } else if(T==='ninja'){       // 影走り：ダッシュ＋敵大将察知
+    const a=g.dirAng||(-Math.PI/4);
+    g.vx+=Math.cos(a)*16; g.vy+=Math.sin(a)*16; g.dashGlow=0.6;
+    enemyGen.reveal=3.0;
+  } else if(T==='sohei'){       // 友好の祈り：敵鈍化＋救出延長＋寝返り補助
+    buffs.prayer=4.0;
+    for(const u of units) if(u.team==='E'){ const d=Math.hypot(u.x-g.x,u.y-g.y); if(d<200)u.slow=Math.max(u.slow,3.0); }
+  } else if(T==='teppo'){       // ぽよん光線：前方ビームで寝返り促進
+    const a=g.dirAng||(-Math.PI/4);
+    beams.push({x:g.x,y:g.y,ang:a,life:0.5,len:Math.max(W,H)});
+  }
+}
+
+//------------------------------------------------------------------ update
+function update(dt){
+  // timer
+  timeLeft-=dt;
+  if(timeLeft<=0){ timeLeft=0; endMatch(); return; }
+  // buffs decay
+  buffs.rally=Math.max(0,buffs.rally-dt);
+  buffs.prayer=Math.max(0,buffs.prayer-dt);
+
+  // enemy general AI: lead army, flee when player units crowd it
+  enemyGenAI(dt);
+
+  // neighbor-based forces + conversion
+  const n=units.length;
+  for(let i=0;i<n;i++){
+    const u=units[i];
+    if(u.flash>0)u.flash-=dt*3;
+    if(u.morale>0)u.morale-=dt;
+    if(u.slow>0)u.slow-=dt;
+    if(u.reveal>0)u.reveal-=dt;
+    if(u.dashGlow>0)u.dashGlow-=dt;
+
+    // --- steering accumulators
+    let ax=0,ay=0, sepx=0,sepy=0, ncoh=0,cohx=0,cohy=0;
+    // --- conversion: count weighted opposite-team in surroundR
+    let surr=0, nearestEnemy=null, nearestED=1e9;
+    for(let j=0;j<n;j++){
+      if(j===i)continue; const o=units[j];
+      const dx=u.x-o.x, dy=u.y-o.y, d2=dx*dx+dy*dy;
+      // separation (all)
+      if(d2<CFG.sepR*CFG.sepR && d2>0.01){ const d=Math.sqrt(d2); const f=(CFG.sepR-d)/CFG.sepR; sepx+=dx/d*f; sepy+=dy/d*f; }
+      if(o.team===u.team){
+        if(d2<CFG.cohereR*CFG.cohereR){ cohx+=o.x; cohy+=o.y; ncoh++; }
+      } else {
+        if(d2<CFG.surroundR*CFG.surroundR){ surr+=o.T.countWeight; }
+        if(d2<nearestED){ nearestED=d2; nearestEnemy=o; }
+      }
+    }
+
+    // conversion progress
+    handleConversion(u,surr,dt);
+
+    // movement target
+    if(u.isPlayer){ /* handled by input */ }
+    else {
+      // cohesion to own team center
+      if(ncoh>0){ cohx/=ncoh; cohy/=ncoh; ax+=(cohx-u.x)*0.004; ay+=(cohy-u.y)*0.004; }
+      // separation
+      ax+=sepx*1.4; ay+=sepy*1.4;
+      // follow own general
+      const myGen = u.team==='P'?player:enemyGen;
+      if(myGen && myGen!==u){
+        const dx=myGen.x-u.x, dy=myGen.y-u.y, d=Math.hypot(dx,dy)||1;
+        ax+=dx/d*CFG.generalPull*0.02; ay+=dy/d*CFG.generalPull*0.02;
+      }
+      // engage nearest enemy (to surround) — stronger for player team (protagonist push)
+      if(nearestEnemy){
+        const d=Math.sqrt(nearestED);
+        if(d<CFG.engageR){ const dx=nearestEnemy.x-u.x, dy=nearestEnemy.y-u.y;
+          const aggr=(u.team==='P'?0.022:0.018)*(u.morale>0?1.6:1);
+          ax+=dx/d*aggr; ay+=dy/d*aggr;
+          // enemy units also try to hunt player's GENERAL specifically
+          if(u.team==='E' && Math.random()<0.02){ const dgx=player.x-u.x,dgy=player.y-u.y,dg=Math.hypot(dgx,dgy)||1; ax+=dgx/dg*0.01; ay+=dgy/dg*0.01; }
+        }
+      }
+      // wander
+      u.seed+=dt*1.5; ax+=Math.cos(u.seed)*0.01; ay+=Math.sin(u.seed*1.3)*0.01;
+
+      // apply
+      let sp=u.T.speed*(u.morale>0?1.5:1)*(u.slow>0?0.4:1);
+      if(buffs.prayer>0 && u.team==='E')sp*=0.55;        // 友好の祈り
+      u.vx=(u.vx+ax)*0.86; u.vy=(u.vy+ay)*0.86;
+      const v=Math.hypot(u.vx,u.vy), vmax=sp*2.6;
+      if(v>vmax){ u.vx=u.vx/v*vmax; u.vy=u.vy/v*vmax; }
+      u.x+=u.vx; u.y+=u.vy;
+    }
+    // wobble visual while converting
+    if(u.conv>0){ u.wobble+=dt*22; }
+    // bounds
+    bounce(u);
+  }
+
+  // player general movement (input-driven)
+  movePlayer(dt);
+
+  // teppo beam conversion
+  for(const b of beams){
+    b.life-=dt;
+    if(b.life>0){
+      const cx=Math.cos(b.ang),cy=Math.sin(b.ang);
+      for(const u of units){ if(u.team==='E'){
+        const rx=u.x-b.x, ry=u.y-b.y; const along=rx*cx+ry*cy; if(along<0||along>b.len)continue;
+        const perp=Math.abs(rx*-cy+ry*cx);
+        if(perp<26){ advanceConv(u,'P',dt*0.7); }
+      }}
+    }
+  }
+  beams=beams.filter(b=>b.life>0);
+
+  // particles
+  for(const h of hearts){ h.x+=h.vx; h.y+=h.vy; h.vy+=0.04; h.life-=dt; h.vx*=0.98; }
+  hearts=hearts.filter(h=>h.life>0);
+  for(const r of rings){ r.r+=(r.max-r.r)*0.12; r.life-=dt*1.6; }
+  rings=rings.filter(r=>r.life>0);
+
+  if(shake>0)shake*=0.88;
+
+  // HUD
+  const c=counts();
+  updateHUD(c);
+}
+
+function handleConversion(u,surr,dt){
+  // surr = 自分を囲む相手チームの重み合計（力士=2）。閾値を超えたら寝返り進行。
+  // 寝返りにくさ(resist)は進行スピード側で効かせる（力士=遅い）。
+  const toTeam = surroundingTeam(u);  // 囲んでいる相手チーム（or null）
+  if(toTeam && toTeam!==u.team && surr>=CFG.surroundNeed && !u.locked){
+    advanceConv(u,toTeam,dt);
+    return;
+  }
+  // 囲みが解けたら進行は巻き戻る（＝救出）。大将はゆっくり戻る＝ジタバタ中の救出ドラマ。
+  if(u.conv>0){ u.conv-=dt*(u.isGen?0.5:1.2); if(u.conv<0)u.conv=0; if(u.conv===0)u.convBy=0; }
+}
+
+// 囲んでいる相手チームを返す（重み多数）
+function surroundingTeam(u){
+  let p=0,e=0;
+  for(const o of units){ if(o===u||o.team===u.team)continue;
+    if(dist2(u.x,u.y,o.x,o.y)<CFG.surroundR*CFG.surroundR){ if(o.team==='P')p+=o.T.countWeight; else e+=o.T.countWeight; } }
+  if(p===0&&e===0)return null;
+  return p>=e?'P':'E';
+}
+
+function advanceConv(u,toTeam,dt){
+  if(u.locked)return;
+  if(u.convBy!==toTeam){ u.convBy=toTeam; u.conv=Math.max(0,u.conv); }
+  // 補助：僧兵/鉄砲が近いと加速、士気バフ、祈りバフ
+  let rate=1/ (u.isGen?CFG.convTimeGeneral:CFG.convTimeSoldier);
+  rate/=u.T.resist;
+  // assist from nearby sohei/teppo of the converting team
+  let assist=1;
+  for(const o of units){ if(o.team===toTeam&&(o.type==='sohei'||o.type==='teppo')){
+    if(dist2(u.x,u.y,o.x,o.y)<140*140)assist+=0.25; } }
+  if(toTeam==='P'&&buffs.rally>0)assist+=0.6;
+  if(toTeam==='P'&&buffs.prayer>0)assist+=0.4;
+  rate*=Math.min(assist,2.6);
+  const before=u.conv;
+  u.conv+=rate*dt;
+  if(u.isGen && before<0.05) SFX.wobble();
+  if(u.conv>=1){ doConvert(u,toTeam); }
+}
+
+function doConvert(u,toTeam){
+  u.team=toTeam; u.conv=0; u.convBy=0; u.flash=1; u.wobble=0;
+  if(u.T.neverRevert)u.locked=true;     // 力士は固定
+  // hearts
+  for(let k=0;k<(u.isGen?14:7);k++){
+    const a=rand(0,TAU),s=rand(0.6,2.4);
+    hearts.push({x:u.x,y:u.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-1,life:rand(0.7,1.2),size:u.isGen?rand(10,18):rand(7,12)});
+  }
+  rings.push({x:u.x,y:u.y,r:5,max:u.isGen?120:60,team:toTeam,life:1});
+  // morale boost nearby same-team
+  for(const o of units){ if(o.team===toTeam && dist2(u.x,u.y,o.x,o.y)<90*90)o.morale=Math.max(o.morale,1.2); }
+  if(u===enemyGen){ SFX.convertGen(); buzz([30,40,80]); winNow(); return; }
+  if(u===player){ SFX.convertGen(); buzz([60,40,120]); loseNow(); return; }
+  if(u.isGen)SFX.convertGen(); else SFX.convert();
+  buzz(u.isGen?40:12);
+  shake=Math.max(shake,u.isGen?9:3);
+}
+
+//------------------------------------------------------------------ enemy general AI
+function enemyGenAI(dt){
+  const g=enemyGen; if(!g)return;
+  let ax=0,ay=0;
+  // count nearby player units -> flee
+  let px=0,py=0,pc=0,fleeForce=0;
+  for(const o of units){ if(o.team==='P'){ const d=Math.hypot(o.x-g.x,o.y-g.y);
+    if(d<140){ px+=o.x;py+=o.y;pc++; fleeForce+=(140-d)/140; } } }
+  if(pc>0){ px/=pc;py/=pc; const dx=g.x-px,dy=g.y-py,d=Math.hypot(dx,dy)||1; ax+=dx/d*0.5*fleeForce; ay+=dy/d*0.5*fleeForce; }
+  // lead own troops: drift toward enemy mass center but stay back
+  let ex=0,ey=0,ec=0;
+  for(const o of units){ if(o.team==='E'&&!o.isGen){ex+=o.x;ey+=o.y;ec++;} }
+  if(ec>0){ ex/=ec;ey/=ec; ax+=(ex-g.x)*0.0015; ay+=(ey-g.y)*0.0015; }
+  // wander
+  g.seed+=dt; ax+=Math.cos(g.seed*0.8)*0.05; ay+=Math.sin(g.seed*1.1)*0.05;
+  let sp=g.T.speed*(g.slow>0?0.4:1);
+  if(buffs.prayer>0)sp*=0.6;
+  g.vx=(g.vx+ax)*0.9; g.vy=(g.vy+ay)*0.9;
+  const v=Math.hypot(g.vx,g.vy),vmax=sp*3.0;
+  if(v>vmax){g.vx=g.vx/v*vmax;g.vy=g.vy/v*vmax;}
+  g.x+=g.vx; g.y+=g.vy;
+  if(g.conv>0)g.wobble+=dt*22;
+  bounce(g);
+}
+
+//------------------------------------------------------------------ player movement
+let drag={active:false,x:0,y:0};
+function movePlayer(dt){
+  const g=player; if(!g)return;
+  if(drag.active){
+    const dx=drag.x-g.x, dy=drag.y-g.y, d=Math.hypot(dx,dy);
+    if(d>1){ g.dirAng=Math.atan2(dy,dx);
+      const sp=g.T.speed*(g.slow>0?0.5:1);
+      const step=Math.min(d, sp*4.2);
+      g.vx=lerp(g.vx, dx/d*step, 0.4); g.vy=lerp(g.vy, dy/d*step, 0.4);
+    } else { g.vx*=0.6; g.vy*=0.6; }
+  } else { g.vx*=0.82; g.vy*=0.82; }
+  g.x+=g.vx; g.y+=g.vy;
+  if(g.conv>0)g.wobble+=dt*22;
+  bounce(g);
+}
+
+function bounce(u){
+  const m=30, top=70;
+  if(u.x<m){u.x=m;u.vx=Math.abs(u.vx)*0.5;}
+  if(u.x>W-m){u.x=W-m;u.vx=-Math.abs(u.vx)*0.5;}
+  if(u.y<top){u.y=top;u.vy=Math.abs(u.vy)*0.5;}
+  if(u.y>H-m){u.y=H-m;u.vy=-Math.abs(u.vy)*0.5;}
+}
+
+//------------------------------------------------------------------ end states
+function endMatch(){
+  const c=counts();
+  if(c.p>c.e) winNow(false); else loseNow(false,c.p===c.e);
+}
+let resultPending=false;
+function winNow(instant=true){
+  if(state!=='play')return; state='result';
+  SFX.win(); shake=Math.max(shake,12);
+  const c=counts(); const cleared = c.e===0;
+  const elapsed=(CFG.matchTime-timeLeft);
+  let bonus = cleared ? Math.max(0,Math.round((CFG.matchTime-elapsed)*10)) : 0;
+  const score = c.p*100 + (instant?500:0) + bonus;
+  showResult(true, instant?'敵大将を寝返らせた！':'時間内に多数派！', c, score, cleared, bonus);
+}
+function loseNow(instant=true, draw=false){
+  if(state!=='play')return; state='result';
+  SFX.lose();
+  const c=counts();
+  const score=c.p*100;
+  let msg = instant?'自軍大将が寝返ってしまった…':(draw?'引き分け…惜しい！':'兵力で及ばず…');
+  showResult(false,msg,c,score,false,0,draw);
+}
+
+//------------------------------------------------------------------ rendering
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  ctx.save();
+  if(shake>0.4)ctx.translate(rand(-shake,shake),rand(-shake,shake));
+
+  // field deco: subtle hills
+  drawField();
+
+  // beams
+  for(const b of beams){
+    ctx.save(); ctx.translate(b.x,b.y); ctx.rotate(b.ang);
+    const grd=ctx.createLinearGradient(0,0,b.len,0);
+    grd.addColorStop(0,'rgba(168,85,247,'+(0.5*b.life/0.5)+')');
+    grd.addColorStop(1,'rgba(168,85,247,0)');
+    ctx.fillStyle=grd; ctx.fillRect(0,-22,b.len,44);
+    ctx.restore();
+  }
+  // rings
+  for(const r of rings){
+    ctx.strokeStyle=teamColor(r.team)+''; ctx.globalAlpha=clamp(r.life,0,1)*0.6; ctx.lineWidth=4;
+    ctx.beginPath(); ctx.arc(r.x,r.y,r.r,0,TAU); ctx.stroke(); ctx.globalAlpha=1;
+  }
+
+  // units: enemy first, then player on top, generals last
+  for(const u of units) if(!u.isGen && u.team==='E') drawUnit(u);
+  for(const u of units) if(!u.isGen && u.team==='P') drawUnit(u);
+  drawUnit(enemyGen); drawUnit(player);
+
+  // hearts
+  for(const h of hearts){ drawHeart(h.x,h.y,h.size,clamp(h.life,0,1)); }
+
+  // enemy general reveal arrow
+  if(enemyGen && enemyGen.reveal>0) drawRevealArrow();
+
+  ctx.restore();
+}
+
+function drawField(){
+  ctx.save();
+  ctx.globalAlpha=.5;
+  ctx.fillStyle='rgba(255,255,255,.025)';
+  ctx.beginPath(); ctx.ellipse(W*0.2,H*0.78,W*0.5,90,0,0,TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(W*0.82,H*0.28,W*0.45,80,0,0,TAU); ctx.fill();
+  ctx.restore();
+}
+
+function drawUnit(u){
+  if(!u)return;
+  const t=u.T;
+  let x=u.x,y=u.y;
+  // wobble offset when converting (ジタバタ)
+  if(u.conv>0){ x+=Math.sin(u.wobble)*3; }
+  const baseCol = teamColor(u.team), darkCol=teamColor(u.team,true);
+
+  // converting tint: black->white morph cue
+  ctx.save();
+  // 大将 reveal/dash glow
+  if(u.isGen){
+    ctx.shadowColor=baseCol; ctx.shadowBlur=u===player?16:12;
+  }
+  if(u.dashGlow>0){ ctx.shadowColor='#fff'; ctx.shadowBlur=20; }
+
+  // body by type
+  const r=u.r;
+  let bodyCol=baseCol;
+  if(u.flash>0) bodyCol = mix(baseCol,'#ffffff',clamp(u.flash,0,1));
+  if(u.conv>0){
+    // during conversion: dark -> toward target color
+    const target=teamColor(u.convBy);
+    bodyCol = mix('#1a1a1a', target, u.conv);
+  }
+
+  ctx.translate(x,y);
+  // squash/jump when high conv (ピョン)
+  let sy=1,sx=1;
+  if(u.conv>0.8){ const j=(u.conv-0.8)/0.2; sy=1+0.25*Math.sin(j*Math.PI); }
+
+  ctx.scale(sx,sy);
+
+  // shadow on ground
+  ctx.save(); ctx.globalAlpha=.2; ctx.fillStyle='#000';
+  ctx.beginPath(); ctx.ellipse(0,r*0.9,r*0.9,r*0.35,0,0,TAU); ctx.fill(); ctx.restore();
+
+  drawBodyShape(u.type,r,bodyCol,darkCol,u.isGen);
+
+  // general crown ring
+  if(u.isGen){
+    ctx.strokeStyle = u===player?'#e9d5ff':'#fff';
+    ctx.lineWidth=2.5; ctx.beginPath(); ctx.arc(0,0,r+5,0,TAU); ctx.stroke();
+    // tiny crown
+    ctx.fillStyle = u===player?'#fbbf24':'#fde047';
+    ctx.beginPath();
+    const cw=r*0.9, cy=-r-7;
+    ctx.moveTo(-cw,cy+5); ctx.lineTo(-cw,cy); ctx.lineTo(-cw*0.5,cy+4); ctx.lineTo(0,cy-3);
+    ctx.lineTo(cw*0.5,cy+4); ctx.lineTo(cw,cy); ctx.lineTo(cw,cy+5); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+
+  // conversion progress arc
+  if(u.conv>0.02){
+    ctx.save(); ctx.translate(x,y);
+    ctx.strokeStyle=teamColor(u.convBy); ctx.lineWidth=3; ctx.globalAlpha=.9;
+    ctx.beginPath(); ctx.arc(0,0,u.r+ (u.isGen?9:6), -Math.PI/2, -Math.PI/2+u.conv*TAU); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+// simple cute shapes per type
+function drawBodyShape(type,r,col,dark,isGen){
+  ctx.lineWidth=Math.max(2,r*0.22); ctx.lineCap='round'; ctx.strokeStyle=col; ctx.fillStyle=col;
+  if(type==='sumo'){
+    // big round body
+    ctx.beginPath(); ctx.arc(0,0,r,0,TAU); ctx.fill();
+    // mawashi line
+    ctx.strokeStyle=dark; ctx.lineWidth=r*0.3; ctx.beginPath(); ctx.moveTo(-r*0.7,r*0.3); ctx.lineTo(r*0.7,r*0.3); ctx.stroke();
+    eyes(r*0.32,-r*0.15,r*0.18);
+  } else if(type==='ashigaru'){
+    stick(r);
+  } else if(type==='ninja'){
+    // slim tall
+    ctx.beginPath(); ctx.arc(0,-r*0.4,r*0.6,0,TAU); ctx.fill();
+    ctx.lineWidth=r*0.55; ctx.beginPath(); ctx.moveTo(0,-r*0.1); ctx.lineTo(0,r*0.9); ctx.stroke();
+    // headband
+    ctx.strokeStyle=dark; ctx.lineWidth=r*0.22; ctx.beginPath(); ctx.moveTo(-r*0.6,-r*0.5); ctx.lineTo(r*0.6,-r*0.5); ctx.stroke();
+    eyes(r*0.2,-r*0.45,r*0.12);
+  } else if(type==='sohei'){
+    // round+stick hybrid: kneeling-ish
+    ctx.beginPath(); ctx.arc(0,-r*0.2,r*0.75,0,TAU); ctx.fill();
+    ctx.lineWidth=r*0.5; ctx.beginPath(); ctx.moveTo(0,r*0.4); ctx.lineTo(0,r*0.9); ctx.stroke();
+    eyes(r*0.3,-r*0.25,r*0.15);
+  } else if(type==='teppo'){
+    stick(r);
+    // little gun stick
+    ctx.strokeStyle=dark; ctx.lineWidth=r*0.2; ctx.beginPath(); ctx.moveTo(r*0.2,0); ctx.lineTo(r*1.2,-r*0.2); ctx.stroke();
+  }
+  function stick(r){
+    ctx.strokeStyle=col; ctx.fillStyle=col;
+    // head
+    ctx.beginPath(); ctx.arc(0,-r*0.6,r*0.5,0,TAU); ctx.fill();
+    // body
+    ctx.lineWidth=r*0.4; ctx.beginPath(); ctx.moveTo(0,-r*0.1); ctx.lineTo(0,r*0.6); ctx.stroke();
+    // arms
+    ctx.lineWidth=r*0.3; ctx.beginPath(); ctx.moveTo(-r*0.6,r*0.15); ctx.lineTo(r*0.6,r*0.15); ctx.stroke();
+    // legs
+    ctx.beginPath(); ctx.moveTo(0,r*0.6); ctx.lineTo(-r*0.45,r*1.0); ctx.moveTo(0,r*0.6); ctx.lineTo(r*0.45,r*1.0); ctx.stroke();
+    eyes(r*0.2,-r*0.62,r*0.12);
+  }
+  function eyes(dx,dy,er){
+    ctx.fillStyle='rgba(255,255,255,.92)';
+    ctx.beginPath(); ctx.arc(-dx,dy,er,0,TAU); ctx.arc(dx,dy,er,0,TAU); ctx.fill();
+    ctx.fillStyle='#241640';
+    ctx.beginPath(); ctx.arc(-dx,dy,er*0.5,0,TAU); ctx.arc(dx,dy,er*0.5,0,TAU); ctx.fill();
+  }
+}
+
+function drawHeart(x,y,s,a){
+  ctx.save(); ctx.globalAlpha=a; ctx.translate(x,y); ctx.scale(s/10,s/10);
+  ctx.fillStyle='#fb7185';
+  ctx.beginPath();
+  ctx.moveTo(0,3);
+  ctx.bezierCurveTo(-6,-4,-9,3,0,9);
+  ctx.bezierCurveTo(9,3,6,-4,0,3);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawRevealArrow(){
+  const g=enemyGen; const a=g.reveal/3;
+  // arrow from player toward enemy general
+  const ang=Math.atan2(g.y-player.y,g.x-player.x);
+  const ox=player.x+Math.cos(ang)*70, oy=player.y+Math.sin(ang)*70;
+  ctx.save(); ctx.translate(ox,oy); ctx.rotate(ang); ctx.globalAlpha=clamp(a,0,1);
+  ctx.fillStyle='#fde047';
+  ctx.beginPath(); ctx.moveTo(18,0); ctx.lineTo(-6,-10); ctx.lineTo(-6,10); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  // pulse around enemy general
+  ctx.save(); ctx.globalAlpha=clamp(a,0,1)*0.8; ctx.strokeStyle='#fde047'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.arc(g.x,g.y,g.r+12+ (3-g.reveal)*8,0,TAU); ctx.stroke(); ctx.restore();
+}
+
+function mix(c1,c2,t){
+  const a=hex(c1),b=hex(c2);
+  const r=Math.round(lerp(a[0],b[0],t)),g=Math.round(lerp(a[1],b[1],t)),bl=Math.round(lerp(a[2],b[2],t));
+  return `rgb(${r},${g},${bl})`;
+}
+function hex(c){ if(c[0]==='#'){const n=parseInt(c.slice(1),16);return [(n>>16)&255,(n>>8)&255,n&255];}
+  const m=c.match(/\d+/g); return m?[+m[0],+m[1],+m[2]]:[0,0,0]; }
+
+//------------------------------------------------------------------ HUD
+const pNum=document.getElementById('pNum'),eNum=document.getElementById('eNum'),pBar=document.getElementById('pBar');
+const timerEl=document.getElementById('timer');
+const skillBtn=document.getElementById('skillBtn'),skillCd=document.getElementById('skillCd'),skillNameEl=document.getElementById('skillName');
+const hintEl=document.getElementById('hint');
+function updateHUD(c){
+  pNum.textContent=c.p; eNum.textContent=c.e;
+  const tot=c.p+c.e||1; pBar.style.width=(c.p/tot*100)+'%';
+  const ts=Math.ceil(timeLeft);
+  timerEl.textContent=ts;
+  timerEl.classList.toggle('warn',ts<=10);
+  // skill cooldown
+  const rem=skillCooldownRemain();
+  if(rem>0){ skillBtn.classList.add('cooldown'); skillBtn.classList.remove('ready'); skillCd.style.height=(rem/CFG.skillCooldown*100)+'%'; }
+  else{ skillBtn.classList.remove('cooldown'); skillBtn.classList.add('ready'); skillCd.style.height='0'; }
+}
+
+//------------------------------------------------------------------ screens
+function show(id,on){ document.getElementById(id).classList.toggle('hidden',!on); }
+function showResult(win,msg,c,score,cleared,bonus,draw){
+  show('hud',false); skillBtn.classList.add('hidden'); hintEl.classList.add('hidden');
+  const rt=document.getElementById('resTitle');
+  rt.textContent = win?'勝利！🎉':(draw?'引き分け 🤝':'敗北… 💧');
+  rt.className='resTitle '+(win?'win':'lose');
+  const flash=document.getElementById('flash');
+  flash.style.background=win?'rgba(253,224,71,.5)':'rgba(190,18,60,.45)';
+  flash.style.transition='none'; flash.style.opacity='.8';
+  requestAnimationFrame(()=>{ flash.style.transition='opacity .6s'; flash.style.opacity='0'; });
+  let html=`${msg}<br><br>自軍 <b>${c.p}</b> 人 ／ 敵 ${c.e} 人`;
+  if(cleared)html+=`<br>⚡ 全員寝返り！ スピードボーナス +${bonus}`;
+  html+=`<br><br>スコア <b>${score}</b>`;
+  document.getElementById('resStats').innerHTML=html;
+  show('resultScreen',true);
+}
+
+//------------------------------------------------------------------ input
+function canvasPoint(e){
+  const t=e.touches?e.touches[0]:e; return {x:t.clientX,y:t.clientY};
+}
+function onDown(e){
+  if(state!=='play')return;
+  // ignore touches that start on the skill button (handled separately)
+  if(e.target===skillBtn||skillBtn.contains(e.target))return;
+  audio();
+  const p=canvasPoint(e); drag.active=true; drag.x=p.x; drag.y=p.y;
+}
+function onMove(e){ if(!drag.active)return; const p=canvasPoint(e); drag.x=p.x; drag.y=p.y; if(e.cancelable)e.preventDefault(); }
+function onUp(){ drag.active=false; }
+cv.addEventListener('mousedown',onDown); window.addEventListener('mousemove',onMove); window.addEventListener('mouseup',onUp);
+cv.addEventListener('touchstart',onDown,{passive:false}); window.addEventListener('touchmove',onMove,{passive:false}); window.addEventListener('touchend',onUp);
+
+skillBtn.addEventListener('click',(e)=>{ e.preventDefault(); audio(); fireSkill(); });
+skillBtn.addEventListener('touchstart',(e)=>{ e.preventDefault(); e.stopPropagation(); audio(); fireSkill(); },{passive:false});
+
+//------------------------------------------------------------------ character select UI
+const cardsEl=document.getElementById('cards');
+TYPE_ORDER.forEach(k=>{
+  const T=TYPES[k];
+  const d=document.createElement('div'); d.className='card'+(k===chosenType?' on':'');
+  d.innerHTML=`<div class="emoji">${T.emoji}</div><div class="nm">${T.name}</div><div class="sk">${T.skEmoji}${T.skill}</div>`;
+  d.onclick=()=>{ chosenType=k; [...cardsEl.children].forEach(c=>c.classList.remove('on')); d.classList.add('on'); audio(); beep(700,0.06,'sine',0.1); };
+  cardsEl.appendChild(d);
+});
+document.getElementById('startBtn').onclick=()=>{ audio(); startMatch(); };
+document.getElementById('againBtn').onclick=()=>{ audio(); startMatch(); };
+document.getElementById('menuBtn').onclick=()=>{ state='title'; show('resultScreen',false); show('titleScreen',true); };
+
+//------------------------------------------------------------------ main loop
+function frame(now){
+  const dt=Math.min(0.05,(now-lastT)/1000)||0; lastT=now;
+  if(state==='play') update(dt);
+  if(state==='play'||state==='result') draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
