@@ -153,21 +153,22 @@ const TYPES = {
             skill:'ぽよん光線',skEmoji:'🔆', desc:'遠距離から説得光線'},
 };
 const TYPE_ORDER=['sumo','ashigaru','ninja','sohei','teppo'];
-// 合計70人の構成
-const ARMY_COMP={sumo:10, ashigaru:40, ninja:8, sohei:6, teppo:6};
+// 合計140人の構成（元の倍）
+const ARMY_COMP={sumo:20, ashigaru:80, ninja:16, sohei:12, teppo:12};
 
 //------------------------------------------------------------------ tuning
 const CFG={
-  matchTime: 90,            // 秒
-  playerShare: 0.34,        // 初期に自軍へ配る割合（残りは敵軍）
-  surroundR: 46,            // 囲み判定半径
+  matchTime: 180,           // 秒（じっくり寝返らせる長め設定）
+  chargeTime: 1.6,          // 開幕の一斉突撃の時間(秒)
+  playerShare: 0.40,        // 初期に自軍へ配る割合（残りは敵軍）
+  surroundR: 50,            // 囲み判定半径
   surroundNeed: 3,          // 寝返りに必要な重み合計
   convTimeSoldier: 1.5,     // 兵士の寝返り所要(秒)
   convTimeGeneral: 3.0,     // 大将のジタバタ&寝返り所要(秒)
   sepR: 22,                 // 分離半径
   cohereR: 90,
-  generalPull: 0.9,         // 兵士が自軍大将へ寄る力
-  engageR: 230,             // 敵を探して囲みに行く範囲
+  generalPull: 0.6,         // 兵士が自軍大将へ寄る力
+  engageR: 600,             // 敵を探して囲みに行く範囲（ほぼ全画面＝常に交戦）
   skillCooldown: 15,        // 秒
 };
 
@@ -200,6 +201,11 @@ const SFX={
   convert(){ beep(523,0.10,'sine',0.16); setTimeout(()=>beep(784,0.14,'sine',0.16,1046),60); },
   convertGen(){ beep(392,0.12,'triangle',0.2); setTimeout(()=>beep(659,0.16,'sine',0.2),90); setTimeout(()=>beep(988,0.22,'sine',0.2,1318),200); },
   skill(){ beep(660,0.16,'square',0.12,990); },
+  horn(){ // ほら貝：低く太いブオーという開幕の音
+    beep(110,1.1,'sawtooth',0.16,150);
+    setTimeout(()=>beep(165,0.95,'square',0.07,210),90);
+    setTimeout(()=>beep(220,0.7,'sine',0.05,294),180);
+  },
   wobble(){ beep(180,0.06,'sawtooth',0.06); },
   win(){ [523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,0.22,'sine',0.18),i*120)); },
   lose(){ [440,392,330,262].forEach((f,i)=>setTimeout(()=>beep(f,0.28,'triangle',0.16),i*150)); },
@@ -214,6 +220,7 @@ let player=null, enemyGen=null;
 let state='title';            // title | play | result
 let chosenType='ashigaru';
 let timeLeft=CFG.matchTime, lastT=0, shake=0, started=0;
+let charge=0;                      // 開幕一斉突撃の残り秒
 let buffs={ rally:0, prayer:0 };   // 残り秒（プレイヤースキルの場の効果）
 
 function makeUnit(type,team,x,y,isGen=false){
@@ -248,38 +255,45 @@ function buildArmy(){
   // タイプごとにプレイヤー/敵へ振り分け
   const byType={}; for(const t of TYPE_ORDER)byType[t]=[];
   for(const t of pool)byType[t].push(t);
-  const margin=70, fieldW=W-margin*2, fieldH=H-margin*2-60;
+  // 合戦らしく、自軍は画面下端・敵軍は上端に布陣して、中央へ一斉突撃する
+  const margin=36, top=82;
+  const left=margin, right=W-margin;
   for(const t of TYPE_ORDER){
     const list=byType[t]; const nP=Math.round(list.length*CFG.playerShare);
     list.forEach((tp,i)=>{
       const team=i<nP?'P':'E';
-      // P は左下寄り、E は右上寄りに配置
-      let x,y;
-      if(team==='P'){ x=margin+rand(0,fieldW*0.42); y=margin+60+rand(fieldH*0.45,fieldH); }
-      else          { x=margin+rand(fieldW*0.55,fieldW); y=margin+60+rand(0,fieldH*0.55); }
-      units.push(makeUnit(t,team,x,y));
+      const x=rand(left,right);
+      const y = team==='P' ? rand(H*0.72,H*0.92) : rand(top+8,H*0.28);
+      const u=makeUnit(t,team,x,y);
+      // 開幕の初速：中央（敵陣）へ向かって走り出す
+      u.vy = team==='P' ? -rand(1.6,2.8) : rand(1.6,2.8);
+      u.vx = rand(-0.6,0.6);
+      units.push(u);
     });
   }
-  // 大将
-  player=makeUnit(chosenType,'P', margin+fieldW*0.15, margin+60+fieldH*0.85, true);
+  // 大将は自陣のいちばん後ろ（中央）に配置
+  player=makeUnit(chosenType,'P', W*0.5, H*0.95, true);
   player.isPlayer=true;
   // 敵大将はランダムタイプ
   const eType=TYPE_ORDER[(Math.random()*TYPE_ORDER.length)|0];
-  enemyGen=makeUnit(eType,'E', margin+fieldW*0.85, margin+60+fieldH*0.1, true);
+  enemyGen=makeUnit(eType,'E', W*0.5, top+6, true);
   units.push(player); units.push(enemyGen);
 }
 
 function startMatch(){
   buildArmy();
   timeLeft=CFG.matchTime; state='play'; shake=0; started=performance.now();
+  charge=CFG.chargeTime;
   skillReadyAt=0; lastSkill=0;
   show('titleScreen',false); show('resultScreen',false);
   show('hud',true); skillBtn.classList.remove('hidden'); hintEl.classList.remove('hidden');
   const T=TYPES[chosenType];
   skillNameEl.textContent=T.skill;
   skillBtn.querySelector('.em').textContent=T.skEmoji;
-  hintEl.textContent='ドラッグで大将を動かして、敵を3人以上で囲もう！';
-  setTimeout(()=>{ if(state==='play')hintEl.textContent=''; },4500);
+  SFX.horn();                       // ほら貝で開戦！
+  shake=Math.max(shake,6);
+  hintEl.textContent='🐚 開戦！ ドラッグで大将を導き、敵を3人以上で囲んで寝返らせろ！';
+  setTimeout(()=>{ if(state==='play')hintEl.textContent=''; },5000);
   lastT=performance.now();
 }
 
@@ -326,6 +340,7 @@ function update(dt){
   timeLeft-=dt;
   if(timeLeft<=0){ timeLeft=0; endMatch(); return; }
   // buffs decay
+  charge=Math.max(0,charge-dt);
   buffs.rally=Math.max(0,buffs.rally-dt);
   buffs.prayer=Math.max(0,buffs.prayer-dt);
 
@@ -349,8 +364,9 @@ function update(dt){
     for(let j=0;j<n;j++){
       if(j===i)continue; const o=units[j];
       const dx=u.x-o.x, dy=u.y-o.y, d2=dx*dx+dy*dy;
-      // separation (all)
-      if(d2<CFG.sepR*CFG.sepR && d2>0.01){ const d=Math.sqrt(d2); const f=(CFG.sepR-d)/CFG.sepR; sepx+=dx/d*f; sepy+=dy/d*f; }
+      // separation: 味方同士はしっかり押し合うが、敵とは弱め（＝陣形が混ざって包囲が生まれる）
+      if(d2<CFG.sepR*CFG.sepR && d2>0.01){ const d=Math.sqrt(d2); const f=(CFG.sepR-d)/CFG.sepR;
+        const w=(o.team===u.team)?1:0.3; sepx+=dx/d*f*w; sepy+=dy/d*f*w; }
       if(o.team===u.team){
         if(d2<CFG.cohereR*CFG.cohereR){ cohx+=o.x; cohy+=o.y; ncoh++; }
       } else {
@@ -366,7 +382,7 @@ function update(dt){
     if(u.isPlayer){ /* handled by input */ }
     else {
       // cohesion to own team center
-      if(ncoh>0){ cohx/=ncoh; cohy/=ncoh; ax+=(cohx-u.x)*0.004; ay+=(cohy-u.y)*0.004; }
+      if(ncoh>0){ cohx/=ncoh; cohy/=ncoh; ax+=(cohx-u.x)*0.0016; ay+=(cohy-u.y)*0.0016; }
       // separation
       ax+=sepx*1.4; ay+=sepy*1.4;
       // follow own general
@@ -379,7 +395,7 @@ function update(dt){
       if(nearestEnemy){
         const d=Math.sqrt(nearestED);
         if(d<CFG.engageR){ const dx=nearestEnemy.x-u.x, dy=nearestEnemy.y-u.y;
-          const aggr=(u.team==='P'?0.022:0.018)*(u.morale>0?1.6:1);
+          const aggr=0.047*(u.morale>0?1.6:1);
           ax+=dx/d*aggr; ay+=dy/d*aggr;
           // enemy units also try to hunt player's GENERAL specifically
           if(u.team==='E' && Math.random()<0.02){ const dgx=player.x-u.x,dgy=player.y-u.y,dg=Math.hypot(dgx,dgy)||1; ax+=dgx/dg*0.01; ay+=dgy/dg*0.01; }
@@ -387,12 +403,14 @@ function update(dt){
       }
       // wander
       u.seed+=dt*1.5; ax+=Math.cos(u.seed)*0.01; ay+=Math.sin(u.seed*1.3)*0.01;
+      // 開幕の一斉突撃：中央へ強く押し出す
+      if(charge>0){ ay += (u.team==='P'?-1:1)*0.12; }
 
       // apply
       let sp=u.T.speed*(u.morale>0?1.5:1)*(u.slow>0?0.4:1);
       if(buffs.prayer>0 && u.team==='E')sp*=0.55;        // 友好の祈り
       u.vx=(u.vx+ax)*0.86; u.vy=(u.vy+ay)*0.86;
-      const v=Math.hypot(u.vx,u.vy), vmax=sp*2.6;
+      const v=Math.hypot(u.vx,u.vy), vmax=sp*2.6*(charge>0?1.9:1);
       if(v>vmax){ u.vx=u.vx/v*vmax; u.vy=u.vy/v*vmax; }
       u.x+=u.vx; u.y+=u.vy;
     }
@@ -433,24 +451,15 @@ function update(dt){
 }
 
 function handleConversion(u,surr,dt){
-  // surr = 自分を囲む相手チームの重み合計（力士=2）。閾値を超えたら寝返り進行。
-  // 寝返りにくさ(resist)は進行スピード側で効かせる（力士=遅い）。
-  const toTeam = surroundingTeam(u);  // 囲んでいる相手チーム（or null）
-  if(toTeam && toTeam!==u.team && surr>=CFG.surroundNeed && !u.locked){
+  // surr = 自分を囲む相手チームの重み合計（力士=2）。囲んでいるのは必ず相手チームなので、
+  // 閾値を超えていれば相手チームへ寝返り進行。寝返りにくさ(resist)は進行スピードで効かせる。
+  if(surr>=CFG.surroundNeed && !u.locked){
+    const toTeam = u.team==='P' ? 'E' : 'P';
     advanceConv(u,toTeam,dt);
     return;
   }
   // 囲みが解けたら進行は巻き戻る（＝救出）。大将はゆっくり戻る＝ジタバタ中の救出ドラマ。
   if(u.conv>0){ u.conv-=dt*(u.isGen?0.5:1.2); if(u.conv<0)u.conv=0; if(u.conv===0)u.convBy=0; }
-}
-
-// 囲んでいる相手チームを返す（重み多数）
-function surroundingTeam(u){
-  let p=0,e=0;
-  for(const o of units){ if(o===u||o.team===u.team)continue;
-    if(dist2(u.x,u.y,o.x,o.y)<CFG.surroundR*CFG.surroundR){ if(o.team==='P')p+=o.T.countWeight; else e+=o.T.countWeight; } }
-  if(p===0&&e===0)return null;
-  return p>=e?'P':'E';
 }
 
 function advanceConv(u,toTeam,dt){
